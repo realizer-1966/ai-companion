@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1a2e">
+<title>AI Companion</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;font-family:-apple-system,'Noto Sans KR','Malgun Gothic',sans-serif}
+:root{--bg:#1a1a2e;--surface:#16213e;--surface2:#0f3460;--accent:#e94560;--accent2:#533483;--text:#eee;--text-dim:#999;--bubble-me:#533483;--bubble-ai:#16213e;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+
+/* 100dvh = 동적 뷰포트 높이 (모바일 주소창/하단바 변화에 자동 대응) */
+html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;overscroll-behavior:none}
+
+/* 모든 화면은 flex column으로: 헤더(고정) + 본문(flex:1 스크롤) + 하단(고정) */
+.screen{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;transition:transform .3s ease;overflow:hidden}
+.screen.hidden{transform:translateX(100%);pointer-events:none}
+
+/* === Shared === */
+.logo{text-align:center;padding-top:calc(20px + var(--sat));padding-bottom:12px;flex-shrink:0}
+.logo h1{font-size:26px;background:linear-gradient(135deg,var(--accent),#f0a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:2px}
+.logo p{color:var(--text-dim);font-size:13px}
+.step-badge{display:inline-block;background:var(--accent2);color:#fff;font-size:12px;padding:3px 12px;border-radius:20px;margin-bottom:8px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;color:var(--text-dim);margin-left:4px}
+.field input,.field select{background:var(--surface);border:1px solid #ffffff15;border-radius:12px;padding:14px 16px;color:var(--text);font-size:16px;outline:none;transition:border .2s}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field select option{background:var(--surface)}
+.mbti-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:4px}
+.mbti-btn{background:var(--surface);border:1px solid #ffffff15;border-radius:10px;padding:11px 4px;text-align:center;font-size:13px;font-weight:600;color:var(--text-dim);cursor:pointer;transition:all .2s}
+.mbti-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.relation-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:4px}
+.relation-btn{background:var(--surface);border:1px solid #ffffff15;border-radius:12px;padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s}
+.relation-btn.active{background:var(--accent2);border-color:var(--accent2)}
+.relation-btn .icon{font-size:26px;margin-bottom:4px}
+.relation-btn .label{font-size:14px;font-weight:600}
+.relation-btn .desc{font-size:11px;color:var(--text-dim);margin-top:2px}
+.relation-btn.active .desc{color:#ddd}
+.gender-row{display:flex;gap:8px}
+.gender-row .mbti-btn{flex:1;padding:11px 4px}
+
+/* 하단 버튼 영역: 항상 보이도록 고정 + safe-area 패딩 */
+.bottom-bar{flex-shrink:0;padding:8px 20px;padding-bottom:calc(16px + var(--sab));background:var(--bg)}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:14px;padding:16px;color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:opacity .2s;width:100%}
+.btn-primary:active{opacity:.8}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.btn-secondary{background:var(--surface);border:1px solid #ffffff20;border-radius:14px;padding:13px;color:var(--text-dim);font-size:15px;cursor:pointer;width:100%;margin-bottom:8px}
+.btn-secondary:active{background:var(--surface2)}
+
+/* 스크롤 영역: flex:1 + min-height:0 = 남는 공간 채우며 스크롤 */
+.scroll-area{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 20px 12px}
+
+/* === Step Indicator === */
+.step-indicator{display:flex;gap:8px;justify-content:center;padding:8px 0 4px;flex-shrink:0}
+.step-dot{width:10px;height:10px;border-radius:50%;background:#ffffff20;transition:all .3s}
+.step-dot.active{background:var(--accent);width:28px;border-radius:5px}
+.step-dot.done{background:var(--accent2)}
+
+/* === Step transitions === */
+.step-page{display:none}
+.step-page.active{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* === Chat === */
+.chat-header{display:flex;align-items:center;gap:12px;padding:12px 16px;padding-top:calc(12px + var(--sat));background:var(--surface);border-bottom:1px solid #ffffff10;flex-shrink:0;z-index:10}
+.chat-header .back-btn{background:none;border:none;color:var(--text-dim);font-size:24px;cursor:pointer;padding:4px 8px}
+.chat-header .avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.chat-header .info{flex:1;min-width:0}
+.chat-header .info h2{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-header .info p{font-size:11px;color:var(--text-dim)}
+.chat-header .menu-btn{background:none;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;padding:4px 8px}
+.compat-badge{background:var(--accent2);color:#fff;font-size:10px;padding:2px 8px;border-radius:10px;margin-left:6px;display:inline-block}
+
+/* 메시지 영역: flex:1로 채우고 하단에 여유 확실히 확보 */
+.messages{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px calc(16px + var(--sab));display:flex;flex-direction:column;gap:10px}
+.msg{max-width:80%;padding:12px 16px;border-radius:18px;font-size:15px;line-height:1.5;word-break:break-word;animation:pop .2s ease}
+@keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.msg.me{align-self:flex-end;background:var(--bubble-me);border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--bubble-ai);border:1px solid #ffffff10;border-bottom-left-radius:4px}
+.msg.ai .name{font-size:11px;color:var(--accent);margin-bottom:4px;font-weight:600}
+.typing{align-self:flex-start;background:var(--bubble-ai);border:1px solid #ffffff10;border-radius:18px;border-bottom-left-radius:4px;padding:14px 18px;display:flex;gap:5px}
+.typing span{width:8px;height:8px;border-radius:50%;background:var(--text-dim);animation:blink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
+
+/* 컴포저: 하단 고정 + safe-area */
+.composer{flex-shrink:0;display:flex;align-items:flex-end;gap:8px;padding:8px 12px;padding-bottom:calc(8px + var(--sab));background:var(--surface);border-top:1px solid #ffffff10}
+.composer textarea{flex:1;background:var(--bg);border:1px solid #ffffff15;border-radius:20px;padding:12px 16px;color:var(--text);font-size:15px;resize:none;outline:none;max-height:100px;min-height:44px;line-height:1.4;transition:border .2s}
+.composer textarea:focus{border-color:var(--accent)}
+.composer button{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:50%;width:44px;height:44px;color:#fff;font-size:18px;cursor:pointer;flex-shrink:0;transition:opacity .2s}
+.composer button:active{opacity:.7}
+.composer button:disabled{opacity:.3;cursor:not-allowed}
+
+/* === Drawer === */
+.drawer-overlay{position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .3s;z-index:50}
+.drawer-overlay.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:-280px;width:280px;height:100dvh;background:var(--surface);z-index:51;transition:right .3s;padding-top:calc(40px + var(--sat));padding-bottom:calc(20px + var(--sab));padding-left:20px;padding-right:12px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.drawer.open{right:0}
+.drawer h3{font-size:14px;color:var(--text-dim);margin-bottom:4px}
+.drawer-item{background:var(--bg);border:1px solid #ffffff10;border-radius:12px;padding:14px 16px;cursor:pointer;transition:background .2s}
+.drawer-item:active{background:var(--surface2)}
+.drawer-item .title{font-size:15px;font-weight:600}
+.drawer-item .desc{font-size:12px;color:var(--text-dim);margin-top:2px}
+
+/* === Toast — safe-area 고려해서 위치 조정 === */
+.toast{position:fixed;bottom:calc(90px + var(--sab));left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:20px;font-size:14px;z-index:100;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ====== ONBOARDING (2 Steps) ====== -->
+<div id="onboarding" class="screen">
+  <div class="logo">
+    <h1>🤖 AI Companion</h1>
+    <p>나만의 AI 친구, 연인, 대화상대</p>
+  </div>
+
+  <!-- 세션 복원 버튼 -->
+  <div id="resume-bar" style="padding:0 20px 8px;flex-shrink:0">
+    <button class="btn-secondary" id="resume-btn" onclick="showResumeDialog()" style="display:none">📂 기존 대화 이어하기</button>
+  </div>
+
+  <div class="step-indicator">
+    <div class="step-dot active" id="dot-1"></div>
+    <div class="step-dot" id="dot-2"></div>
+  </div>
+
+  <!-- STEP 1: 내 정보 -->
+  <div class="step-page active" id="step1">
+    <div class="scroll-area">
+      <div style="text-align:center;margin-bottom:16px">
+        <span class="step-badge">Step 1 / 2</span>
+        <h2 style="font-size:20px;margin-top:4px">🙋 나에 대해 알려줘</h2>
+        <p style="color:var(--text-dim);font-size:13px;margin-top:4px">대화를 위한 내 정보를 입력해요</p>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>👤 내 이름</label>
+        <input id="user-name" type="text" placeholder="예: 민준" maxlength="10" autocomplete="off">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>🎂 내 생년월일</label>
+        <input id="user-birth" type="date" value="2000-01-01" max="2010-12-31" min="1950-01-01">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>🧬 내 MBTI</label>
+        <div class="mbti-grid" id="user-mbti-grid"></div>
+      </div>
+
+      <div class="field" style="margin-bottom:12px">
+        <label>내 성별</label>
+        <div class="gender-row" id="user-gender-row">
+          <div class="mbti-btn" data-gender="남성">🙋‍♂️ 남성</div>
+          <div class="mbti-btn" data-gender="여성">🙋‍♀️ 여성</div>
+          <div class="mbti-btn" data-gender="중성">🧑 중성</div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-bar">
+      <button class="btn-primary" id="next-btn" disabled>다음 →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: 상대 선택 -->
+  <div class="step-page" id="step2">
+    <div class="scroll-area">
+      <div style="text-align:center;margin-bottom:16px">
+        <span class="step-badge">Step 2 / 2</span>
+        <h2 style="font-size:20px;margin-top:4px">💞 어떤 사람과 대화할까?</h2>
+        <p style="color:var(--text-dim);font-size:13px;margin-top:4px">원하는 상대의 정보를 입력해요</p>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>👤 상대 이름</label>
+        <input id="p-name" type="text" placeholder="예: 지유" maxlength="10" autocomplete="off">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>🎂 상대 생년월일</label>
+        <input id="p-birth" type="date" value="1998-04-15" max="2010-12-31" min="1950-01-01">
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>🧬 상대 MBTI</label>
+        <div class="mbti-grid" id="p-mbti-grid"></div>
+        <p id="compat-hint" style="font-size:12px;color:var(--text-dim);margin-top:8px;text-align:center"></p>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>상대 성별</label>
+        <div class="gender-row" id="p-gender-row">
+          <div class="mbti-btn" data-gender="남성">🙋‍♂️ 남성</div>
+          <div class="mbti-btn" data-gender="여성">🙋‍♀️ 여성</div>
+          <div class="mbti-btn" data-gender="중성">🧑 중성</div>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>💬 관계 선택</label>
+        <div class="relation-grid">
+          <div class="relation-btn" data-relation="친구"><div class="icon">🤝</div><div class="label">친구</div><div class="desc">편안하고 따뜻한</div></div>
+          <div class="relation-btn" data-relation="연인"><div class="icon">💕</div><div class="label">연인</div><div class="desc">다정하고 애정 있는</div></div>
+          <div class="relation-btn" data-relation="대화상대"><div class="icon">💬</div><div class="label">대화상대</div><div class="desc">가볍고 즐거운</div></div>
+          <div class="relation-btn" data-relation="멘토"><div class="icon">🎓</div><div class="label">멘토</div><div class="desc">현명한 조언자</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-bar">
+      <button class="btn-secondary" id="back-btn">← 이전</button>
+      <button class="btn-primary" id="start-btn" disabled>대화 시작하기 🚀</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====== CHAT ====== -->
+<div id="chat-screen" class="screen hidden">
+  <div class="chat-header">
+    <button class="back-btn" onclick="goBack()">←</button>
+    <div class="avatar" id="chat-avatar">🤖</div>
+    <div class="info">
+      <h2 id="chat-name">이름</h2>
+      <p id="chat-info">MBTI · 관계</p>
+    </div>
+    <button class="menu-btn" onclick="toggleDrawer()">⋯</button>
+  </div>
+  <div class="messages" id="messages"></div>
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="메시지 입력..." enterkeyhint="send"></textarea>
+    <button id="send-btn" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<!-- ====== DRAWER ====== -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="toggleDrawer()"></div>
+<div class="drawer" id="drawer">
+  <h3>설정</h3>
+  <div class="drawer-item" onclick="newSession()">
+    <div class="title">🔄 새 대화 시작</div>
+    <div class="desc">처음부터 다시 설정</div>
+  </div>
+  <div class="drawer-item" onclick="clearChat()">
+    <div class="title">🗑️ 대화 초기화</div>
+    <div class="desc">대화 내용만 삭제 (페르소나 유지)</div>
+  </div>
+  <div class="drawer-item" onclick="toggleDrawer(); showResumeDialog()">
+    <div class="title">📂 기존 대화 이어하기</div>
+    <div class="desc">저장된 대화 목록에서 선택</div>
+  </div>
+</div>
+
+<!-- 세션 복원 다이얼로그 -->
+<div id="resume-dialog" style="position:fixed;inset:0;height:100dvh;background:rgba(0,0,0,.6);z-index:200;display:none;flex-direction:column;padding:calc(20px + var(--sat)) 20px calc(20px + var(--sab))">
+  <div style="background:var(--surface);border-radius:20px;flex:1;min-height:0;display:flex;flex-direction:column;max-width:400px;width:100%;margin:0 auto;overflow:hidden">
+    <div style="padding:20px 20px 12px;flex-shrink:0;border-bottom:1px solid #ffffff10">
+      <h3 style="font-size:18px;margin-bottom:4px">📂 대화 목록</h3>
+      <p style="color:var(--text-dim);font-size:13px">이어서 대화할 세션을 선택하세요</p>
+    </div>
+    <div id="session-list" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px;display:flex;flex-direction:column;gap:10px">
+      <!-- 세션 목록이 여기에 동적 생성됨 -->
+    </div>
+    <div style="padding:12px 20px;flex-shrink:0;border-top:1px solid #ffffff10">
+      <button class="btn-secondary" onclick="closeResumeDialog()" style="margin:0">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== State ====================
+let state = {
+  user: { name: null, birth: null, mbti: null, gender: null },
+  persona: { name: null, birth: null, mbti: null, gender: null, relation: null },
+  sessionId: null, personaInfo: null, isTyping: false
+};
+
+// ==================== MBTI Grids ====================
+const MBTI_TYPES = ["INFP","INFJ","ENFP","ENFJ","INTJ","INTP","ENTJ","ENTP","ISFP","ISTP","ESFP","ESTP","ISFJ","ISTJ","ESFJ","ESTJ"];
+
+function buildMbtiGrid(containerId, onSelect) {
+  const grid = document.getElementById(containerId);
+  grid.innerHTML = '';
+  MBTI_TYPES.forEach(t => {
+    const b = document.createElement('div');
+    b.className = 'mbti-btn';
+    b.textContent = t;
+    b.onclick = () => {
+      grid.querySelectorAll('.mbti-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      onSelect(t);
+    };
+    grid.appendChild(b);
+  });
+}
+
+buildMbtiGrid('user-mbti-grid', (t) => { state.user.mbti = t; checkStep1(); });
+buildMbtiGrid('p-mbti-grid', (t) => {
+  state.persona.mbti = t;
+  updateCompatHint();
+  checkStep2();
+});
+
+// ==================== Gender (상대) ====================
+document.querySelectorAll('#p-gender-row .mbti-btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#p-gender-row .mbti-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.persona.gender = b.dataset.gender;
+    checkStep2();
+  };
+});
+
+// ==================== Gender (나) ====================
+document.querySelectorAll('#user-gender-row .mbti-btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#user-gender-row .mbti-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.user.gender = b.dataset.gender;
+    checkStep1();
+  };
+});
+
+// ==================== Relation ====================
+document.querySelectorAll('.relation-btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.relation-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.persona.relation = b.dataset.relation;
+    checkStep2();
+  };
+});
+
+// ==================== Inputs ====================
+// 초기값 반영 (date input 기본값)
+state.user.birth = document.getElementById('user-birth').value;
+state.persona.birth = document.getElementById('p-birth').value;
+
+document.getElementById('user-name').addEventListener('input', () => { state.user.name = document.getElementById('user-name').value.trim(); checkStep1(); });
+document.getElementById('user-birth').addEventListener('change', () => { state.user.birth = document.getElementById('user-birth').value; checkStep1(); });
+document.getElementById('user-birth').addEventListener('input', () => { state.user.birth = document.getElementById('user-birth').value; checkStep1(); });
+document.getElementById('p-name').addEventListener('input', () => { state.persona.name = document.getElementById('p-name').value.trim(); checkStep2(); });
+document.getElementById('p-birth').addEventListener('change', () => { state.persona.birth = document.getElementById('p-birth').value; checkStep2(); });
+document.getElementById('p-birth').addEventListener('input', () => { state.persona.birth = document.getElementById('p-birth').value; checkStep2(); });
+
+function checkStep1() {
+  const ready = state.user.name && state.user.birth && state.user.mbti && state.user.gender;
+  document.getElementById('next-btn').disabled = !ready;
+}
+
+function checkStep2() {
+  const ready = state.persona.name && state.persona.birth && state.persona.mbti && state.persona.gender && state.persona.relation;
+  document.getElementById('start-btn').disabled = !ready;
+}
+
+function updateCompatHint() {
+  if (state.user.mbti && state.persona.mbti) {
+    const hint = document.getElementById('compat-hint');
+    const great = {
+      INFP:["ENFJ","ENTJ","INFJ"], ENFJ:["INFP","ISFP","ISTP"],
+      ENTJ:["INFP","INTP","ENTP"], INFJ:["ENFP","ENTP","INFP"],
+      ENFP:["INFJ","INTJ","ENTJ"], INTJ:["ENFP","ENTP","INFP"],
+      INTP:["ENTJ","ESTJ","ENTP"], ENTP:["INFJ","INTJ","ENTJ"],
+      ISFP:["ENFJ","ESFJ","ESTJ"], ISTP:["ENFJ","ESTJ","ESFJ"],
+      ESFP:["ISTJ","ISFJ","ESTJ"], ESTP:["ISFJ","ISTJ","ESTJ"],
+      ISFJ:["ENFP","ESTP","ESFP"], ISTJ:["ESFP","ESTP","ENTP"],
+      ESFJ:["ISFP","ISTP","ESTP"], ESTJ:["INTP","ISTP","ISFP"],
+    };
+    let emoji, text;
+    if (great[state.user.mbti] && great[state.user.mbti].includes(state.persona.mbti)) {
+      emoji = "🌈"; text = "최고 궁합!";
+    } else if (state.user.mbti === state.persona.mbti) {
+      emoji = "💫"; text = "같은 유형, 깊이 공감!";
+    } else if (state.user.mbti[0] === state.persona.mbti[0]) {
+      emoji = "✨"; text = "좋은 궁합!";
+    } else {
+      emoji = "🌟"; text = "서로 다른 매력!";
+    }
+    hint.innerHTML = `${emoji} ${state.user.mbti} × ${state.persona.mbti} — ${text}`;
+  }
+}
+
+// Step 1 → Step 2
+document.getElementById('next-btn').onclick = () => {
+  document.getElementById('step1').classList.remove('active');
+  document.getElementById('step2').classList.add('active');
+  document.getElementById('dot-1').classList.remove('active');
+  document.getElementById('dot-1').classList.add('done');
+  document.getElementById('dot-2').classList.add('active');
+};
+
+// Step 2 → Step 1
+document.getElementById('back-btn').onclick = () => {
+  document.getElementById('step2').classList.remove('active');
+  document.getElementById('step1').classList.add('active');
+  document.getElementById('dot-2').classList.remove('active');
+  document.getElementById('dot-1').classList.remove('done');
+  document.getElementById('dot-1').classList.add('active');
+};
+
+// ==================== Start ====================
+document.getElementById('start-btn').onclick = async () => {
+  const btn = document.getElementById('start-btn');
+  btn.textContent = '생성 중...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/persona/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_name: state.user.name,
+        user_birth_date: state.user.birth,
+        user_mbti: state.user.mbti,
+        user_gender: state.user.gender,
+        persona_name: state.persona.name,
+        persona_birth_date: state.persona.birth,
+        persona_mbti: state.persona.mbti,
+        persona_gender: state.persona.gender,
+        relation: state.persona.relation,
+        model: 'gpt-oss:120b-cloud'
+      })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.detail || data.error);
+
+    state.sessionId = data.session_id;
+    state.personaInfo = data.persona;
+    saveSession(data.session_id);
+
+    document.getElementById('chat-name').textContent = data.persona.name;
+    const compatShort = data.compatibility.split('—')[0].trim();
+    document.getElementById('chat-info').innerHTML =
+      `${data.persona.mbti} · ${data.persona.zodiac} · ${data.persona.relation} <span class="compat-badge">${compatShort}</span>`;
+    document.getElementById('chat-avatar').textContent = state.persona.name[0];
+    document.getElementById('drawer-session-id').textContent = `ID: ${data.session_id}`;
+
+    addMessage('ai', data.persona.name, data.greeting);
+
+    document.getElementById('onboarding').classList.add('hidden');
+    document.getElementById('chat-screen').classList.remove('hidden');
+
+    btn.textContent = '대화 시작하기 🚀';
+    btn.disabled = false;
+  } catch (e) {
+    showToast('오류: ' + e.message);
+    btn.textContent = '대화 시작하기 🚀';
+    btn.disabled = false;
+  }
+};
+
+// ==================== Chat ====================
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('input');
+
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 100) + 'px';
+});
+
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// 키보드 닫힘 시 스크롤 유지 (visualViewport 활용)
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    scrollBottom();
+  });
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text || state.isTyping) return;
+
+  addMessage('me', null, text);
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+
+  state.isTyping = true;
+  const typingEl = document.createElement('div');
+  typingEl.className = 'typing';
+  typingEl.id = 'typing-indicator';
+  typingEl.innerHTML = '<span></span><span></span><span></span>';
+  messagesEl.appendChild(typingEl);
+  scrollBottom();
+
+  try {
+    const res = await fetch('/persona/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: state.sessionId, message: text })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.detail || data.error);
+
+    document.getElementById('typing-indicator')?.remove();
+    addMessage('ai', state.personaInfo.name, data.reply);
+  } catch (e) {
+    document.getElementById('typing-indicator')?.remove();
+    addMessage('ai', '시스템', '⚠️ 오류: ' + e.message);
+  } finally {
+    state.isTyping = false;
+  }
+}
+
+function addMessage(type, name, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (type === 'me' ? 'me' : 'ai');
+  if (type === 'ai' && name) {
+    const nameEl = document.createElement('div');
+    nameEl.className = 'name';
+    nameEl.textContent = name;
+    div.appendChild(nameEl);
+  }
+  const p = document.createElement('div');
+  p.textContent = text;
+  div.appendChild(p);
+  messagesEl.appendChild(div);
+  scrollBottom();
+}
+
+function scrollBottom() {
+  // 1) requestAnimationFrame: DOM 레이아웃 완료 후 실행
+  requestAnimationFrame(() => {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    // 2) 2단계: 약간 지연 후 한 번 더 (이미지/텍스트 렌더링 지연 대응)
+    setTimeout(() => { messagesEl.scrollTop = messagesEl.scrollHeight; }, 100);
+    // 3) 최후 수단: 마지막 메시지 요소로 스크롤
+    const last = messagesEl.lastElementChild;
+    if (last) last.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  });
+}
+
+// ==================== Drawer ====================
+function toggleDrawer() {
+  document.getElementById('drawer').classList.toggle('open');
+  document.getElementById('drawer-overlay').classList.toggle('open');
+}
+
+function goBack() {
+  if (confirm('대화를 종료하고 처음으로 돌아갈까요?')) { newSession(); }
+}
+
+function newSession() {
+  toggleDrawer();
+  document.getElementById('chat-screen').classList.add('hidden');
+  document.getElementById('onboarding').classList.remove('hidden');
+  messagesEl.innerHTML = '';
+  document.getElementById('step2').classList.remove('active');
+  document.getElementById('step1').classList.add('active');
+  document.getElementById('dot-2').classList.remove('active');
+  document.getElementById('dot-1').classList.remove('done');
+  document.getElementById('dot-1').classList.add('active');
+  state = { user:{name:null,birth:null,mbti:null,gender:null}, persona:{name:null,birth:null,mbti:null,gender:null,relation:null}, sessionId:null, personaInfo:null, isTyping:false };
+  document.querySelectorAll('#user-gender-row .mbti-btn, #p-gender-row .mbti-btn, .mbti-btn, .relation-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('user-name').value = '';
+  document.getElementById('p-name').value = '';
+  document.getElementById('compat-hint').textContent = '';
+  // date 초기값 복원
+  document.getElementById('user-birth').value = '2000-01-01';
+  document.getElementById('p-birth').value = '1998-04-15';
+  state.user.birth = '2000-01-01';
+  state.persona.birth = '1998-04-15';
+  document.getElementById('next-btn').disabled = true;
+  document.getElementById('start-btn').disabled = true;
+}
+
+async function clearChat() {
+  toggleDrawer();
+  if (!confirm('대화 내용을 모두 삭제할까요? 페르소나 정보는 유지됩니다.')) return;
+
+  try {
+    const res = await fetch(`/persona/${state.sessionId}/clear`, { method: 'POST' });
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.detail || '초기화 실패');
+    }
+
+    // 화면에서 메시지 제거
+    messagesEl.innerHTML = '';
+    showToast('대화가 초기화되었습니다');
+  } catch (e) {
+    showToast('초기화 실패: ' + e.message);
+  }
+}
+
+function copySession() {
+  if (state.sessionId) {
+    navigator.clipboard?.writeText(state.sessionId).then(() => showToast('세션 ID 복사됨: ' + state.sessionId));
+  }
+}
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ==================== Session Resume ====================
+
+// localStorage에서 저장된 세션 확인 → 버튼 항상 표시 (DB에 세션이 있을 수 있음)
+function checkSavedSession() {
+  document.getElementById('resume-btn').style.display = 'block';
+}
+
+// 현재 세션을 localStorage에 저장
+function saveSession(id) {
+  localStorage.setItem('companion_session_id', id);
+}
+
+// 복원 다이얼로그 열기 — 세션 목록 로드
+async function showResumeDialog() {
+  const listEl = document.getElementById('session-list');
+  listEl.innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:20px">불러오는 중...</div>';
+
+  // 다이얼로그 표시 (flex-direction:column 유지)
+  const dialog = document.getElementById('resume-dialog');
+  dialog.style.display = 'flex';
+  dialog.style.flexDirection = 'column';
+
+  try {
+    const res = await fetch('/sessions');
+    const data = await res.json();
+
+    if (!data.sessions || data.sessions.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:40px 20px"><div style="font-size:40px;margin-bottom:12px">💬</div>저장된 대화가 없습니다<br><span style="font-size:12px">새로운 페르소나와 대화를 시작해보세요!</span></div>';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    data.sessions.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'session-card';
+      item.style.cssText = 'background:var(--bg);border:1px solid #ffffff10;border-radius:14px;padding:14px 16px;cursor:pointer;transition:background .2s';
+      item.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        console.log('card clicked:', s.session_id);
+        resumeSession(s.session_id);
+      });
+
+      // 날짜 포맷
+      const date = s.session_id.substring(0, 8);
+      const time = s.session_id.substring(9);
+      const dateFmt = `${date.substring(0,4)}.${date.substring(4,6)}.${date.substring(6,8)} ${time.substring(0,2)}:${time.substring(2,4)}`;
+
+      item.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">${s.persona_name[0]}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:15px;font-weight:600">${s.persona_name} <span style="color:var(--text-dim);font-size:12px;font-weight:400">${s.persona_mbti}</span></div>
+            <div style="font-size:12px;color:var(--text-dim)">${s.relation} · ${s.msg_count}개 메시지 · ${dateFmt}</div>
+          </div>
+          <button class="del-btn" style="background:none;border:none;color:var(--text-dim);font-size:18px;padding:8px;cursor:pointer;flex-shrink:0">🗑️</button>
+        </div>
+      `;
+
+      // 삭제 버튼 이벤트 (카드 클릭과 분리)
+      const delBtn = item.querySelector('.del-btn');
+      delBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        deleteSessionFromList(s.session_id);
+      });
+
+      listEl.appendChild(item);
+    });
+  } catch (e) {
+    listEl.innerHTML = `<div style="text-align:center;color:var(--accent);padding:20px">오류: ${e.message}</div>`;
+  }
+}
+
+function closeResumeDialog() {
+  document.getElementById('resume-dialog').style.display = 'none';
+}
+
+// 세션 선택 → 복원
+async function resumeSession(sessionId) {
+  console.log('resumeSession called:', sessionId);
+  try {
+    const res = await fetch(`/persona/${sessionId}/resume`);
+    console.log('resume response status:', res.status);
+    const data = await res.json();
+    console.log('resume data:', data);
+
+    if (!res.ok || data.error || data.detail) {
+      throw new Error(data.detail || '세션을 찾을 수 없습니다');
+    }
+
+    // State 복원
+    state.sessionId = data.session_id;
+    state.personaInfo = data.persona;
+    saveSession(data.session_id);
+
+    // Chat header
+    document.getElementById('chat-name').textContent = data.persona.name;
+    const compatShort = data.compatibility.split('—')[0].trim();
+    document.getElementById('chat-info').innerHTML =
+      `${data.persona.mbti} · ${data.persona.zodiac} · ${data.persona.relation} <span class="compat-badge">${compatShort}</span>`;
+    document.getElementById('chat-avatar').textContent = data.persona.name[0];
+
+    // 대화 이력 복원
+    messagesEl.innerHTML = '';
+    if (data.chat_history && data.chat_history.length > 0) {
+      data.chat_history.forEach(msg => {
+        addMessage(msg.type, msg.name, msg.text);
+      });
+    } else {
+      addMessage('ai', '시스템', '이전 대화 기록이 없습니다. 새로운 대화를 시작하세요!');
+    }
+
+    // 다이얼로그 닫기 + 채팅 화면 전환
+    document.getElementById('resume-dialog').style.display = 'none';
+    document.getElementById('onboarding').classList.add('hidden');
+    document.getElementById('chat-screen').classList.remove('hidden');
+    scrollBottom();
+
+    showToast(`${data.persona.name}와(과)의 대화를 이어합니다 (${data.message_count}개 메시지)`);
+  } catch (e) {
+    console.error('resume error:', e);
+    showToast('복원 실패: ' + e.message);
+  }
+}
+
+// 세션 삭제
+async function deleteSessionFromList(sessionId) {
+  if (!confirm('이 대화를 삭제할까요? 되돌릴 수 없습니다.')) return;
+
+  try {
+    await fetch(`/persona/${sessionId}`, { method: 'DELETE' });
+    showToast('대화가 삭제되었습니다');
+    showResumeDialog(); // 목록 새로고침
+  } catch (e) {
+    showToast('삭제 실패: ' + e.message);
+  }
+}
+
+// 페이지 로드 시 저장된 세션 확인
+checkSavedSession();
+</script>
+</body>
+</html>
