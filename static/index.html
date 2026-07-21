@@ -81,7 +81,10 @@ html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;o
 @keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
 .msg.me{align-self:flex-end;background:var(--bubble-me);border-bottom-right-radius:4px}
 .msg.ai{align-self:flex-start;background:var(--bubble-ai);border:1px solid #ffffff10;border-bottom-left-radius:4px}
-.msg.ai .name{font-size:11px;color:var(--accent);margin-bottom:4px;font-weight:600}
+.msg.ai .name{font-size:11px;color:var(--accent);margin-bottom:4px;font-weight:600;display:flex;align-items:center;gap:6px}
+.msg.ai .tts-btn{background:none;border:1px solid #ffffff20;border-radius:50%;width:24px;height:24px;color:var(--text-dim);font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s;padding:0}
+.msg.ai .tts-btn:active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.msg.ai .tts-btn.playing{background:var(--accent);color:#fff;border-color:var(--accent)}
 .typing{align-self:flex-start;background:var(--bubble-ai);border:1px solid #ffffff10;border-radius:18px;border-bottom-left-radius:4px;padding:14px 18px;display:flex;gap:5px}
 .typing span{width:8px;height:8px;border-radius:50%;background:var(--text-dim);animation:blink 1.2s infinite}
 .typing span:nth-child(2){animation-delay:.2s}
@@ -554,7 +557,20 @@ function addMessage(type, name, text) {
   if (type === 'ai' && name) {
     const nameEl = document.createElement('div');
     nameEl.className = 'name';
-    nameEl.textContent = name;
+    nameEl.innerHTML = `<span>${name}</span>`;
+    
+    // TTS 버튼 (AI 메시지에만)
+    const ttsBtn = document.createElement('button');
+    ttsBtn.className = 'tts-btn';
+    ttsBtn.textContent = '🔊';
+    ttsBtn.title = '음성 듣기';
+    ttsBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      playTTS(text, ttsBtn);
+    });
+    nameEl.appendChild(ttsBtn);
+    
     div.appendChild(nameEl);
   }
   const p = document.createElement('div');
@@ -562,6 +578,60 @@ function addMessage(type, name, text) {
   div.appendChild(p);
   messagesEl.appendChild(div);
   scrollBottom();
+}
+
+// ==================== TTS (음성 재생) ====================
+let currentAudio = null;
+let currentTtsBtn = null;
+
+async function playTTS(text, btn) {
+  // 이미 재생 중이면 정지
+  if (currentAudio && !currentAudio.paused) {
+    currentAudio.pause();
+    if (currentTtsBtn) currentTtsBtn.classList.remove('playing');
+    if (currentTtsBtn === btn) {
+      currentAudio = null;
+      currentTtsBtn = null;
+      return;
+    }
+  }
+  
+  btn.classList.add('playing');
+  btn.textContent = '⏸';
+  
+  try {
+    // TTS API 호출
+    const res = await fetch(`/persona/${state.sessionId}/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    });
+    
+    if (!res.ok) throw new Error('TTS 생성 실패');
+    
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    
+    currentAudio = new Audio(url);
+    currentTtsBtn = btn;
+    
+    currentAudio.onended = () => {
+      btn.classList.remove('playing');
+      btn.textContent = '🔊';
+      URL.revokeObjectURL(url);
+    };
+    
+    currentAudio.onerror = () => {
+      btn.classList.remove('playing');
+      btn.textContent = '🔊';
+    };
+    
+    await currentAudio.play();
+  } catch (e) {
+    btn.classList.remove('playing');
+    btn.textContent = '🔊';
+    showToast('음성 재생 실패: ' + e.message);
+  }
 }
 
 function scrollBottom() {

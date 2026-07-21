@@ -13,13 +13,15 @@ FastAPI + Ollama Cloud (OpenAI 호환 API)
 import json
 import os
 import uvicorn
+import asyncio
+import edge_tts
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from openai import OpenAI
 import db as DB
@@ -32,6 +34,17 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 # DB 초기화
 DB.init_db()
+
+# TTS 음성 파일 디렉토리
+TTS_DIR = Path(__file__).parent / "tts"
+TTS_DIR.mkdir(exist_ok=True)
+
+# 성별 → Edge TTS 음성 매핑 (한국어)
+TTS_VOICES = {
+    "여성": "ko-KR-SunHiNeural",    # 따뜻한 여성 목소리
+    "남성": "ko-KR-InJoonNeural",   # 차분한 남성 목소리
+    "중성": "ko-KR-SunHiNeural",    # 기본값 (여성)
+}
 
 # ============================================================
 # 2. Ollama Cloud 클라이언트 (OpenAI 호환 API)
@@ -383,6 +396,51 @@ async def chat(req: ChatRequest):
         }
     except Exception as e:
         raise HTTPException(502, f"Ollama Cloud 호출 실패: {str(e)}")
+
+# ============================================================
+# TTS (Edge TTS — 성별에 따른 음성 출력)
+# ============================================================
+
+class TTSRequest(BaseModel):
+    text: str
+
+@app.post("/persona/{session_id}/tts")
+async def generate_tts(session_id: str, req: TTSRequest):
+    """텍스트 → 음성 (Edge TTS, 페르소나 성별 반영)"""
+    if not req.text.strip():
+        raise HTTPException(400, "text 파라미터가 필요합니다")
+    
+    text = req.text
+    
+    # 세션에서 페르소나 성별 확인
+    gender = "여성"  # 기본값
+    if session_id in sessions:
+        gender = sessions[session_id]["persona"].gender
+    else:
+        db_data = DB.load_session(session_id)
+        if db_data:
+            gender = db_data.get("persona_gender", "여성")
+    
+    voice = TTS_VOICES.get(gender, TTS_VOICES["여성"])
+    
+    # TTS 파일명 (세션ID + 해시)
+    import hashlib
+    file_hash = hashlib.md5(text.encode()).hexdigest()[:8]
+    tts_file = TTS_DIR / f"{session_id}_{file_hash}.mp3"
+    
+    # 이미 생성된 파일이 있으면 재사용
+    if not tts_file.exists():
+        try:
+            communicate = edge_tts.Communicate(text, voice)
+            await communicate.save(str(tts_file))
+        except Exception as e:
+            raise HTTPException(500, f"TTS 생성 실패: {str(e)}")
+    
+    return FileResponse(
+        str(tts_file),
+        media_type="audio/mpeg",
+        filename=f"tts_{file_hash}.mp3"
+    )
 
 @app.get("/persona/{session_id}/resume")
 def resume_session(session_id: str):
