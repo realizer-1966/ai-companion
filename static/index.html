@@ -23,23 +23,26 @@ html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;o
 .logo h1{font-size:26px;background:linear-gradient(135deg,var(--accent),#f0a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:2px}
 .logo p{color:var(--text-dim);font-size:13px}
 .step-badge{display:inline-block;background:var(--accent2);color:#fff;font-size:12px;padding:3px 12px;border-radius:20px;margin-bottom:8px}
-.field{display:flex;flex-direction:column;gap:6px}
-.field label{font-size:13px;color:var(--text-dim);margin-left:4px}
-.field input,.field select{background:var(--surface);border:1px solid #ffffff15;border-radius:12px;padding:14px 16px;color:var(--text);font-size:16px;outline:none;transition:border .2s}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;color:var(--text-dim);margin-left:4px}
+.field input,.field select{background:var(--surface);border:1px solid #ffffff15;border-radius:10px;padding:10px 14px;color:var(--text);font-size:15px;outline:none;transition:border .2s}
 .field input:focus,.field select:focus{border-color:var(--accent)}
 .field select option{background:var(--surface)}
-.mbti-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:4px}
-.mbti-btn{background:var(--surface);border:1px solid #ffffff15;border-radius:10px;padding:11px 4px;text-align:center;font-size:13px;font-weight:600;color:var(--text-dim);cursor:pointer;transition:all .2s}
+.mbti-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:4px}
+.mbti-btn{background:var(--surface);border:1px solid #ffffff15;border-radius:8px;padding:8px 2px;text-align:center;font-size:12px;font-weight:600;color:var(--text-dim);cursor:pointer;transition:all .2s}
 .mbti-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-.relation-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:4px}
-.relation-btn{background:var(--surface);border:1px solid #ffffff15;border-radius:12px;padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s}
+.relation-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:4px}
+.relation-btn{background:var(--surface);border:1px solid #ffffff15;border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;transition:all .2s}
 .relation-btn.active{background:var(--accent2);border-color:var(--accent2)}
-.relation-btn .icon{font-size:26px;margin-bottom:4px}
-.relation-btn .label{font-size:14px;font-weight:600}
-.relation-btn .desc{font-size:11px;color:var(--text-dim);margin-top:2px}
+.relation-btn .icon{font-size:20px;margin-bottom:2px}
+.relation-btn .label{font-size:12px;font-weight:600}
+.relation-btn .desc{font-size:10px;color:var(--text-dim);margin-top:1px}
 .relation-btn.active .desc{color:#ddd}
-.gender-row{display:flex;gap:8px}
-.gender-row .mbti-btn{flex:1;padding:11px 4px}
+.gender-row{display:flex;gap:6px}
+.gender-row .mbti-btn{flex:1;padding:8px 4px}
+.trait-input{background:var(--surface);border:1px solid #ffffff15;border-radius:10px;padding:10px 14px;color:var(--text);font-size:14px;outline:none;transition:border .2s;width:100%;resize:none;min-height:36px;max-height:60px;line-height:1.4}
+.trait-input:focus{border-color:var(--accent)}
+.trait-input::placeholder{color:#666}
 
 /* 하단 버튼 영역: 항상 보이도록 고정 + safe-area 패딩 */
 .bottom-bar{flex-shrink:0;padding:8px 20px;padding-bottom:calc(16px + var(--sab));background:var(--bg)}
@@ -131,31 +134,33 @@ html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;o
   <!-- STEP 1: 내 정보 -->
   <div class="step-page active" id="step1">
     <div class="scroll-area">
-      <div style="text-align:center;margin-bottom:16px">
+      <div style="text-align:center;margin-bottom:8px">
         <span class="step-badge">Step 1 / 2</span>
-        <h2 style="font-size:20px;margin-top:4px">🙋 나에 대해 알려줘</h2>
-        <p style="color:var(--text-dim);font-size:13px;margin-top:4px">대화를 위한 내 정보를 입력해요</p>
+        <h2 style="font-size:18px;margin-top:2px">🙋 나에 대해 알려줘</h2>
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>👤 내 이름</label>
         <input id="user-name" type="text" placeholder="예: 민준" maxlength="10" autocomplete="off">
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>🎂 내 생년월일</label>
         <input id="user-birth" type="date" value="2000-01-01" max="2010-12-31" min="1950-01-01">
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>🧬 내 MBTI</label>
         <div class="mbti-grid" id="user-mbti-grid"></div>
       </div>
-
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>내 성별</label>
         <div class="gender-row" id="user-gender-row">
           <div class="mbti-btn" data-gender="남성">🙋‍♂️ 남성</div>
           <div class="mbti-btn" data-gender="여성">🙋‍♀️ 여성</div>
           <div class="mbti-btn" data-gender="중성">🧑 중성</div>
         </div>
+      </div>
+      <div class="field" style="margin-bottom:8px">
+        <label>✏️ 내 특징 (선택)</label>
+        <textarea id="user-trait" class="trait-input" placeholder="예: 산책 좋아함, 맵딜 좋아함, 차분한 성격" maxlength="100"></textarea>
       </div>
     </div>
     <div class="bottom-bar">
@@ -166,25 +171,24 @@ html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;o
   <!-- STEP 2: 상대 선택 -->
   <div class="step-page" id="step2">
     <div class="scroll-area">
-      <div style="text-align:center;margin-bottom:16px">
+      <div style="text-align:center;margin-bottom:8px">
         <span class="step-badge">Step 2 / 2</span>
-        <h2 style="font-size:20px;margin-top:4px">💞 어떤 사람과 대화할까?</h2>
-        <p style="color:var(--text-dim);font-size:13px;margin-top:4px">원하는 상대의 정보를 입력해요</p>
+        <h2 style="font-size:18px;margin-top:2px">💞 어떤 사람과 대화할까?</h2>
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>👤 상대 이름</label>
         <input id="p-name" type="text" placeholder="예: 지유" maxlength="10" autocomplete="off">
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>🎂 상대 생년월일</label>
         <input id="p-birth" type="date" value="1998-04-15" max="2010-12-31" min="1950-01-01">
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>🧬 상대 MBTI</label>
         <div class="mbti-grid" id="p-mbti-grid"></div>
-        <p id="compat-hint" style="font-size:12px;color:var(--text-dim);margin-top:8px;text-align:center"></p>
+        <p id="compat-hint" style="font-size:11px;color:var(--text-dim);margin-top:4px;text-align:center"></p>
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>상대 성별</label>
         <div class="gender-row" id="p-gender-row">
           <div class="mbti-btn" data-gender="남성">🙋‍♂️ 남성</div>
@@ -192,14 +196,18 @@ html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;o
           <div class="mbti-btn" data-gender="중성">🧑 중성</div>
         </div>
       </div>
-      <div class="field" style="margin-bottom:12px">
+      <div class="field" style="margin-bottom:8px">
         <label>💬 관계 선택</label>
         <div class="relation-grid">
-          <div class="relation-btn" data-relation="친구"><div class="icon">🤝</div><div class="label">친구</div><div class="desc">편안하고 따뜻한</div></div>
-          <div class="relation-btn" data-relation="연인"><div class="icon">💕</div><div class="label">연인</div><div class="desc">다정하고 애정 있는</div></div>
-          <div class="relation-btn" data-relation="대화상대"><div class="icon">💬</div><div class="label">대화상대</div><div class="desc">가볍고 즐거운</div></div>
-          <div class="relation-btn" data-relation="멘토"><div class="icon">🎓</div><div class="label">멘토</div><div class="desc">현명한 조언자</div></div>
+          <div class="relation-btn" data-relation="친구"><div class="icon">🤝</div><div class="label">친구</div><div class="desc">편안한</div></div>
+          <div class="relation-btn" data-relation="연인"><div class="icon">💕</div><div class="label">연인</div><div class="desc">다정한</div></div>
+          <div class="relation-btn" data-relation="대화상대"><div class="icon">💬</div><div class="label">대화상대</div><div class="desc">가벼운</div></div>
+          <div class="relation-btn" data-relation="멘토"><div class="icon">🎓</div><div class="label">멘토</div><div class="desc">조언자</div></div>
         </div>
+      </div>
+      <div class="field" style="margin-bottom:8px">
+        <label>✏️ 상대 특징 (선택)</label>
+        <textarea id="p-trait" class="trait-input" placeholder="예: 다정함, 카페 좋아함, 록 음악 좋아함" maxlength="100"></textarea>
       </div>
     </div>
     <div class="bottom-bar">
@@ -266,8 +274,8 @@ html,body{height:100dvh;background:var(--bg);color:var(--text);overflow:hidden;o
 <script>
 // ==================== State ====================
 let state = {
-  user: { name: null, birth: null, mbti: null, gender: null },
-  persona: { name: null, birth: null, mbti: null, gender: null, relation: null },
+  user: { name: null, birth: null, mbti: null, gender: null, trait: null },
+  persona: { name: null, birth: null, mbti: null, gender: null, relation: null, trait: null },
   sessionId: null, personaInfo: null, isTyping: false
 };
 
@@ -290,7 +298,7 @@ function buildMbtiGrid(containerId, onSelect) {
   });
 }
 
-buildMbtiGrid('user-mbti-grid', (t) => { state.user.mbti = t; checkStep1(); });
+buildMbtiGrid('user-mbti-grid', (t) => { state.user.mbti = t; checkStep1(); saveUserProfile(); });
 buildMbtiGrid('p-mbti-grid', (t) => {
   state.persona.mbti = t;
   updateCompatHint();
@@ -314,6 +322,7 @@ document.querySelectorAll('#user-gender-row .mbti-btn').forEach(b => {
     b.classList.add('active');
     state.user.gender = b.dataset.gender;
     checkStep1();
+    saveUserProfile();
   };
 });
 
@@ -332,12 +341,50 @@ document.querySelectorAll('.relation-btn').forEach(b => {
 state.user.birth = document.getElementById('user-birth').value;
 state.persona.birth = document.getElementById('p-birth').value;
 
-document.getElementById('user-name').addEventListener('input', () => { state.user.name = document.getElementById('user-name').value.trim(); checkStep1(); });
-document.getElementById('user-birth').addEventListener('change', () => { state.user.birth = document.getElementById('user-birth').value; checkStep1(); });
-document.getElementById('user-birth').addEventListener('input', () => { state.user.birth = document.getElementById('user-birth').value; checkStep1(); });
+// 저장된 내 정보 불러오기
+function loadUserProfile() {
+  const saved = localStorage.getItem('companion_user_profile');
+  if (!saved) return;
+  const profile = JSON.parse(saved);
+  if (profile.name) { document.getElementById('user-name').value = profile.name; state.user.name = profile.name; }
+  if (profile.birth) { document.getElementById('user-birth').value = profile.birth; state.user.birth = profile.birth; }
+  if (profile.mbti) {
+    state.user.mbti = profile.mbti;
+    document.querySelectorAll('#user-mbti-grid .mbti-btn').forEach(b => {
+      if (b.textContent === profile.mbti) b.classList.add('active');
+    });
+  }
+  if (profile.gender) {
+    state.user.gender = profile.gender;
+    document.querySelectorAll('#user-gender-row .mbti-btn').forEach(b => {
+      if (b.dataset.gender === profile.gender) b.classList.add('active');
+    });
+  }
+  if (profile.trait) { document.getElementById('user-trait').value = profile.trait; state.user.trait = profile.trait; }
+  checkStep1();
+}
+
+// 내 정보 저장
+function saveUserProfile() {
+  localStorage.setItem('companion_user_profile', JSON.stringify({
+    name: state.user.name,
+    birth: state.user.birth,
+    mbti: state.user.mbti,
+    gender: state.user.gender,
+    trait: state.user.trait || ''
+  }));
+}
+
+loadUserProfile();
+
+document.getElementById('user-name').addEventListener('input', () => { state.user.name = document.getElementById('user-name').value.trim(); checkStep1(); saveUserProfile(); });
+document.getElementById('user-birth').addEventListener('change', () => { state.user.birth = document.getElementById('user-birth').value; checkStep1(); saveUserProfile(); });
+document.getElementById('user-birth').addEventListener('input', () => { state.user.birth = document.getElementById('user-birth').value; checkStep1(); saveUserProfile(); });
 document.getElementById('p-name').addEventListener('input', () => { state.persona.name = document.getElementById('p-name').value.trim(); checkStep2(); });
 document.getElementById('p-birth').addEventListener('change', () => { state.persona.birth = document.getElementById('p-birth').value; checkStep2(); });
 document.getElementById('p-birth').addEventListener('input', () => { state.persona.birth = document.getElementById('p-birth').value; checkStep2(); });
+document.getElementById('user-trait').addEventListener('input', () => { state.user.trait = document.getElementById('user-trait').value.trim(); saveUserProfile(); });
+document.getElementById('p-trait').addEventListener('input', () => { state.persona.trait = document.getElementById('p-trait').value.trim(); });
 
 function checkStep1() {
   const ready = state.user.name && state.user.birth && state.user.mbti && state.user.gender;
@@ -409,11 +456,13 @@ document.getElementById('start-btn').onclick = async () => {
         user_birth_date: state.user.birth,
         user_mbti: state.user.mbti,
         user_gender: state.user.gender,
+        user_trait: state.user.trait || '',
         persona_name: state.persona.name,
         persona_birth_date: state.persona.birth,
         persona_mbti: state.persona.mbti,
         persona_gender: state.persona.gender,
         relation: state.persona.relation,
+        persona_trait: state.persona.trait || '',
         model: 'gpt-oss:120b-cloud'
       })
     });
@@ -429,7 +478,6 @@ document.getElementById('start-btn').onclick = async () => {
     document.getElementById('chat-info').innerHTML =
       `${data.persona.mbti} · ${data.persona.zodiac} · ${data.persona.relation} <span class="compat-badge">${compatShort}</span>`;
     document.getElementById('chat-avatar').textContent = state.persona.name[0];
-    document.getElementById('drawer-session-id').textContent = `ID: ${data.session_id}`;
 
     addMessage('ai', data.persona.name, data.greeting);
 
@@ -543,22 +591,27 @@ function newSession() {
   document.getElementById('chat-screen').classList.add('hidden');
   document.getElementById('onboarding').classList.remove('hidden');
   messagesEl.innerHTML = '';
+  // Step 1로 돌아가되 내 정보는 유지 (localStorage에서 다시 로드)
   document.getElementById('step2').classList.remove('active');
   document.getElementById('step1').classList.add('active');
   document.getElementById('dot-2').classList.remove('active');
   document.getElementById('dot-1').classList.remove('done');
   document.getElementById('dot-1').classList.add('active');
-  state = { user:{name:null,birth:null,mbti:null,gender:null}, persona:{name:null,birth:null,mbti:null,gender:null,relation:null}, sessionId:null, personaInfo:null, isTyping:false };
-  document.querySelectorAll('#user-gender-row .mbti-btn, #p-gender-row .mbti-btn, .mbti-btn, .relation-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('user-name').value = '';
+  // 상대 정보만 초기화 (내 정보는 유지)
+  state.persona = { name: null, birth: null, mbti: null, gender: null, relation: null, trait: null };
+  state.sessionId = null;
+  state.personaInfo = null;
+  state.isTyping = false;
+  // 상대 관련 UI만 클리어
+  document.querySelectorAll('#p-gender-row .mbti-btn, #p-mbti-grid .mbti-btn, .relation-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('p-name').value = '';
+  document.getElementById('p-trait').value = '';
   document.getElementById('compat-hint').textContent = '';
-  // date 초기값 복원
-  document.getElementById('user-birth').value = '2000-01-01';
+  // date 초기값 복원 (상대만)
   document.getElementById('p-birth').value = '1998-04-15';
-  state.user.birth = '2000-01-01';
   state.persona.birth = '1998-04-15';
-  document.getElementById('next-btn').disabled = true;
+  // 내 정보는 localStorage에서 복원
+  loadUserProfile();
   document.getElementById('start-btn').disabled = true;
 }
 
