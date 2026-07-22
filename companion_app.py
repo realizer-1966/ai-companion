@@ -12,6 +12,7 @@ FastAPI + Ollama Cloud (OpenAI 호환 API)
 
 import json
 import os
+import re
 import uvicorn
 import asyncio
 import edge_tts
@@ -23,7 +24,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
-from openai import OpenAI
 import db as DB
 
 # ============================================================
@@ -47,18 +47,49 @@ TTS_VOICES = {
 }
 
 # ============================================================
-# 2. Ollama Cloud 클라이언트 (OpenAI 호환 API)
+# 2. Ollama Cloud 클라이언트 (네이티브 API — think=false 지원)
 # ============================================================
-ollama_client = OpenAI(
-    base_url="http://localhost:11434/v1",   # Ollama 로컬 → Cloud 포워딩
-    api_key="ollama",                       # Ollama는 api_key 무시함 (아무 값이나)
-)
+import httpx
+
+OLLAMA_HOST = "http://localhost:11434"
+
+async def ollama_chat(model: str, messages: list, temperature: float = 0.8,
+                      max_tokens: int = 200) -> str:
+    """Ollama 네이티브 API 호출 — think=false로 reasoning 분리"""
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+        "options": {"temperature": temperature, "num_predict": max_tokens},
+        "think": False,
+    }
+    for attempt in range(3):
+        async with httpx.AsyncClient(timeout=120) as client:
+            resp = await client.post(f"{OLLAMA_HOST}/api/chat", json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+            content = data.get("message", {}).get("content", "") or ""
+            # 한국어가 포함된 응답만 반환
+            if content.strip() and re.search(r'[가-힣]', content):
+                return content
+            # 빈 응답 또는 영어만 있으면 재시도
+            if attempt < 2:
+                continue
+            # 최후의 폴백: thinking 필드에서 한국어 추출
+            thinking = data.get("message", {}).get("thinking", "") or ""
+            if thinking:
+                korean_lines = [l.strip() for l in thinking.split("\n") if re.search(r'[가-힣]', l)]
+                if korean_lines:
+                    return korean_lines[-1]
+            return content or ""
 
 # 사용 가능한 Ollama Cloud 모델
 CLOUD_MODELS = {
-    "gpt-oss:20b-cloud":  "가벼운 범용 (초기 추천)",
-    "gpt-oss:120b-cloud": "고성능 범용",
-    "qwen3-coder:480b-cloud": "480B 대형 모델",
+    "gemma4:31b-cloud":  "한국어 최적 (기본 추천)",
+    "glm-5.2:cloud":     "빠른 응답, 자연스러운 구어체",
+    "qwen3.5:397b-cloud": "고성능 대화",
+    "gpt-oss:20b-cloud":  "가벼운 범용",
+    "gpt-oss:120b-cloud": "고성능 (reasoning — 가끔 영어 노출)",
     "deepseek-v3.1:671b-cloud": "671B 초대형 모델",
 }
 
@@ -274,7 +305,7 @@ class CreatePersonaRequest(BaseModel):
     persona_gender: str      # "남성" / "여성" / "중성"
     persona_trait: str = ""  # "다정함, 카페 좋아함"
     relation: str            # "친구" / "연인" / "대화상대" / "멘토"
-    model: str = "gpt-oss:120b-cloud"
+    model: str = "gemma4:31b-cloud"
     session_id: Optional[str] = None
 
 class ChatRequest(BaseModel):
@@ -372,13 +403,7 @@ async def chat(req: ChatRequest):
     ]
     
     try:
-        response = ollama_client.chat.completions.create(
-            model=model,
-            messages=messages,
-            temperature=0.8,
-            max_tokens=200,
-        )
-        reply = response.choices[0].message.content
+        reply = await ollama_chat(model, messages, temperature=0.8, max_tokens=200)
         
         # 메모리에 응답 추가
         memory.add("assistant", reply)
@@ -391,7 +416,7 @@ async def chat(req: ChatRequest):
             "persona": persona.to_dict(),
             "usage": {
                 "model": model,
-                "tokens": response.usage.total_tokens if response.usage else None,
+                "tokens": None,
             }
         }
     except Exception as e:
